@@ -1,5 +1,7 @@
 //! Python exception crash path: build event → spill → report → grace.
 
+#![cfg_attr(not(unix), allow(dead_code))]
+
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};

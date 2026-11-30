@@ -1,5 +1,7 @@
 //! Host / GPU / torch memory snapshot at crash time.
 
+#![cfg_attr(not(unix), allow(dead_code))]
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use nix::libc;
 use probing_core::runtime::block_on;

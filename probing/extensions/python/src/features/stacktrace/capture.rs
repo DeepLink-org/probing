@@ -3,6 +3,8 @@
 //! Handlers only copy raw PCs and eval-hook keys. Symbolize / merge / fold live
 //! in [`crate::features::stacktrace::parse`] and [`crate::features::stacktrace::fold`].
 
+#![cfg_attr(not(unix), allow(dead_code))]
+
 use std::cell::UnsafeCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
