@@ -1028,6 +1028,7 @@ pub fn flamegraph_json() -> String {
 mod tests {
     use super::*;
     use crate::features::stacktrace::metrics;
+    #[cfg(unix)]
     use crate::features::stacktrace::snapshot::{StackFlags, StackSnapshot, StackSource};
     use std::sync::Mutex;
     use std::time::Duration;
