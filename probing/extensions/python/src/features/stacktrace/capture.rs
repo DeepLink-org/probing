@@ -1485,6 +1485,7 @@ mod tests {
         ));
     }
 
+    #[cfg(unix)]
     #[test]
     fn sigusr2_capture_guard_rejects_concurrent_request() {
         with_signal_test_lock(|| {

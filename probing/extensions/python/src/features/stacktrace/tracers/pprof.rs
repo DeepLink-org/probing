@@ -1030,7 +1030,9 @@ mod tests {
     use crate::features::stacktrace::metrics;
     use crate::features::stacktrace::snapshot::{StackFlags, StackSnapshot, StackSource};
     use std::sync::Mutex;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
+    #[cfg(unix)]
+    use std::time::Instant;
 
     /// Serialize sampler-map mutation tests (non-signal).
     static SAMPLER_TEST_LOCK: Mutex<()> = Mutex::new(());
