@@ -28,3 +28,27 @@ extern "C" {
         extra: c_int,
     ) -> *mut PyObject;
 }
+
+/// Default eval-frame hook used to initialise the thread-local spy state.
+///
+/// Windows Python import libraries do not export the private eval-frame
+/// symbols, so the VM tracer is Unix-only; the stub is never invoked there.
+pub fn default_eval_frame() -> _PyFrameEvalFunction {
+    #[cfg(unix)]
+    {
+        _PyEval_EvalFrameDefault
+    }
+    #[cfg(not(unix))]
+    {
+        unsupported_eval_frame
+    }
+}
+
+#[cfg(not(unix))]
+unsafe extern "C" fn unsupported_eval_frame(
+    _ts: *mut PyThreadState,
+    _frame: *mut PyFrameObject,
+    _extra: c_int,
+) -> *mut PyObject {
+    std::ptr::null_mut()
+}

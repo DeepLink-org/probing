@@ -10,4 +10,9 @@
 
 pub mod dynamic;
 pub mod pprof;
+#[cfg(unix)]
 pub mod vm;
+#[cfg(not(unix))]
+mod vm_stub;
+#[cfg(not(unix))]
+pub use vm_stub as vm;
