@@ -14,9 +14,9 @@ pub use envs::EnvProbeDataSource;
 pub mod files;
 pub use files::FilesProbeDataSource;
 
-#[cfg(feature = "kmsg")]
+#[cfg(all(feature = "kmsg", target_os = "linux"))]
 pub mod kmsg;
-#[cfg(feature = "kmsg")]
+#[cfg(all(feature = "kmsg", target_os = "linux"))]
 pub use kmsg::KMsgProbeDataSource;
 
 #[cfg(target_os = "linux")]
