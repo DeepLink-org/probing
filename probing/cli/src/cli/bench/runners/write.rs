@@ -58,6 +58,7 @@ pub fn run(args: &WriteArgs, json: bool, seed: u64) -> Result<()> {
     let mut cleanup_file: Option<std::path::PathBuf> = None;
     let (source, _creator) = match args.backend {
         Backend::Heap => (Source::Heap, None),
+        #[cfg(unix)]
         Backend::Shm => {
             let name = common::shm_name();
             let creator = MemTable::shm(
@@ -68,6 +69,8 @@ pub fn run(args: &WriteArgs, json: bool, seed: u64) -> Result<()> {
             )?;
             (Source::Shm(name), Some(creator))
         }
+        #[cfg(not(unix))]
+        Backend::Shm => bail!("shared-memory backends are only supported on Unix"),
         Backend::File => {
             let path = args
                 .path
@@ -182,7 +185,10 @@ pub fn run(args: &WriteArgs, json: bool, seed: u64) -> Result<()> {
 fn open_handle(source: &Source, spec: &WorkloadSpec, ring: &RingArgs) -> Result<MemTable> {
     Ok(match source {
         Source::Heap => MemTable::new(&spec.schema(), ring.chunk_size, ring.chunks)?,
+        #[cfg(unix)]
         Source::Shm(name) => MemTable::open_shm(name)?,
+        #[cfg(not(unix))]
+        Source::Shm(_) => bail!("shared-memory backends are only supported on Unix"),
         Source::File(path) => MemTable::open_file(path)?,
     })
 }

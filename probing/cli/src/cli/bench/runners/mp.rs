@@ -50,6 +50,7 @@ fn orchestrate(args: &MpArgs, json: bool, seed: u64) -> Result<()> {
     // Create the shared backing and keep it alive for the whole run.
     let (attach, _creator) = match args.backend {
         Backend::Heap => bail!("mp requires a shared backend (shm/file/shared), not heap"),
+        #[cfg(unix)]
         Backend::Shm => {
             let name = shm_name();
             let creator = MemTable::shm(
@@ -60,6 +61,8 @@ fn orchestrate(args: &MpArgs, json: bool, seed: u64) -> Result<()> {
             )?;
             (Attach::Shm(name), creator)
         }
+        #[cfg(not(unix))]
+        Backend::Shm => bail!("shared-memory backends are only supported on Unix"),
         Backend::File => {
             let path = temp_path("mp");
             let creator = MemTable::file_at(

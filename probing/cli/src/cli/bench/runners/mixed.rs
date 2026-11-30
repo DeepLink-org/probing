@@ -29,6 +29,7 @@ pub fn run(args: &MixedArgs, json: bool, seed: u64) -> Result<()> {
     let mut cleanup_file: Option<std::path::PathBuf> = None;
     let (attach, _creator) = match args.backend {
         Backend::Heap => bail!("mixed requires a shared backend (shm/file/shared), not heap"),
+        #[cfg(unix)]
         Backend::Shm => {
             let name = shm_name();
             let creator = MemTable::shm(
@@ -39,6 +40,8 @@ pub fn run(args: &MixedArgs, json: bool, seed: u64) -> Result<()> {
             )?;
             (Attach::Shm(name), creator)
         }
+        #[cfg(not(unix))]
+        Backend::Shm => bail!("shared-memory backends are only supported on Unix"),
         Backend::File => {
             let path = temp_path("mixed");
             cleanup_file = Some(path.clone());
