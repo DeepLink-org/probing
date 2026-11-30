@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::RwLock;
 use std::time::Duration;
 
+#[cfg_attr(not(unix), allow(unused_imports))]
 use core::ffi::{c_int, c_void};
+#[cfg(unix)]
 use nix::libc;
 use once_cell::sync::Lazy;
 use probing_proto::prelude::CallFrame;

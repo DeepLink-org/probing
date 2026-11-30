@@ -36,6 +36,7 @@ default-members = [
 version = "0.2.5"
 authors = ["reiase <reiase@gmail.com>"]
 edition = "2021"
+rust-version = "1.95"
 license = "Apache-2.0"
 description = "Performance and Stability Diagnostic Tool for AI Applications"
 
@@ -85,8 +86,8 @@ edition.workspace = true
 license.workspace = true
 description.workspace = true
 readme = "README.md"
-repository = "https://github.com/reiase/probing"
-homepage = "https://github.com/reiase/probing"
+repository = "https://github.com/DeepLink-org/probing"
+homepage = "https://github.com/DeepLink-org/probing"
 keywords = ["debug", "performance", "python"]
 
 [lib]

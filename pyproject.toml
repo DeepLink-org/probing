@@ -35,10 +35,10 @@ classifiers = [
 keywords = ["debug", "performance", "profiling", "ai", "distributed", "monitoring"]
 
 [project.urls]
-Homepage = "https://github.com/reiase/probing"
-Repository = "https://github.com/reiase/probing"
-Documentation = "https://github.com/reiase/probing"
-Issues = "https://github.com/reiase/probing/issues"
+Homepage = "https://github.com/DeepLink-org/probing"
+Repository = "https://github.com/DeepLink-org/probing"
+Documentation = "https://github.com/DeepLink-org/probing"
+Issues = "https://github.com/DeepLink-org/probing/issues"
 
 [project.scripts]
 probing = "probing.cli.__main__:main"

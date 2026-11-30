@@ -12,8 +12,11 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[cfg_attr(not(unix), allow(unused_imports))]
 use anyhow::{anyhow, Context, Result};
+#[cfg_attr(not(unix), allow(unused_imports))]
 use core::ffi::{c_int, c_void};
+#[cfg(unix)]
 use nix::libc;
 use once_cell::sync::Lazy;
 use serde_json::json;
