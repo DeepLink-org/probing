@@ -39,7 +39,8 @@ endif
 # Bootstrap from pyenv .python-version when present; --system-site-packages
 # keeps torch etc. from the base interpreter visible inside .venv.
 # Override: make develop PYTHON=/path/to/python  (also used as venv bootstrap)
-# CI pins PYTHON to $(CURDIR)/.venv/bin/python after make venv.
+# CI pins PYTHON to the platform venv python after make venv
+# (.venv/bin/python on Unix, .venv/Scripts/python.exe on Windows).
 PYTHON_BOOTSTRAP ?= $(shell \
 	if [ -f .python-version ] && command -v pyenv >/dev/null 2>&1; then \
 		PV=$$(tr -d '[:space:]' < .python-version); \
@@ -47,14 +48,20 @@ PYTHON_BOOTSTRAP ?= $(shell \
 		[ -n "$$PY" ] && [ -x "$$PY" ] && echo "$$PY" && exit 0; \
 	fi; \
 	command -v python3 2>/dev/null || echo python3)
+ifeq ($(OS),Windows_NT)
+VENV_BIN := .venv/Scripts
+VENV_PYTHON := $(VENV_BIN)/python.exe
+else
+VENV_BIN := .venv/bin
+VENV_PYTHON := $(VENV_BIN)/python
+endif
 ifeq ($(origin PYTHON),undefined)
-PYTHON := $(if $(wildcard .venv/bin/python),.venv/bin/python,$(PYTHON_BOOTSTRAP))
+PYTHON := $(if $(wildcard $(VENV_PYTHON)),$(VENV_PYTHON),$(PYTHON_BOOTSTRAP))
 endif
 PYTHON_ABS := $(shell "$(PYTHON)" -c 'import sys; print(sys.executable)' 2>/dev/null)
 ifeq ($(PYTHON_ABS),)
 PYTHON_ABS := $(CURDIR)/$(PYTHON)
 endif
-VENV_PYTHON := .venv/bin/python
 BUILD_PY_DEPS := build wheel toml maturin
 DEV_PTH := python/probing/dev_pth.py
 DEV_PY_DEPS := pyyaml pytest pytest-cov coverage ipython ipykernel ruff
@@ -75,7 +82,7 @@ FMT_WORKSPACE := cargo fmt --all
 FMT_WEB := cd web && cargo fmt --all
 FMT_ALL_CFGS := ./scripts/fmt-all-cfgs.sh
 RUFF_DIRS := python/ tests/
-RUFF := $(if $(wildcard .venv/bin/ruff),.venv/bin/ruff,$(shell command -v ruff 2>/dev/null))
+RUFF := $(if $(wildcard $(VENV_BIN)/ruff*),$(VENV_BIN)/ruff,$(shell command -v ruff 2>/dev/null))
 
 # ==============================================================================
 .PHONY: help
@@ -112,7 +119,7 @@ help:
 .PHONY: install-dev-python-deps
 	@if command -v uv >/dev/null 2>&1 && [ -f uv.lock ]; then \
 		uv sync --frozen --no-install-project --group dev; \
-	elif [ -x .venv/bin/ruff ] && $(VENV_PYTHON) -c "import pytest, yaml" 2>/dev/null; then \
+	elif [ -x "$(VENV_BIN)/ruff" ] && $(VENV_PYTHON) -c "import pytest, yaml" 2>/dev/null; then \
 		echo "  dev Python deps OK"; \
 	else \
 		$(VENV_PYTHON) -m pip install -q -U pip $(DEV_PY_DEPS); \

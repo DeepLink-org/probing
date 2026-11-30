@@ -8,9 +8,12 @@ use std::io::Write;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncRead, AsyncWrite};
+#[cfg(unix)]
 use tokio::net::UnixStream;
+#[cfg(unix)]
+use tokio_tungstenite::client_async;
+use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Error as WsError;
-use tokio_tungstenite::{client_async, connect_async};
 use tokio_tungstenite::{tungstenite::Message as WsMessage, WebSocketStream as WsStream};
 
 use super::ctrl::ProbeEndpoint;
@@ -165,6 +168,7 @@ async fn connect_tcp_websocket(addr: &str) -> Result<WsConnection> {
     Ok(boxed_connection(ws_stream))
 }
 
+#[cfg(unix)]
 async fn connect_unix_websocket(pid: i32) -> Result<WsConnection> {
     #[cfg(target_os = "linux")]
     let path = format!("\0probing-{}", pid);
@@ -190,6 +194,11 @@ async fn connect_unix_websocket(pid: i32) -> Result<WsConnection> {
         .context("WebSocket connection failed")?;
 
     Ok(boxed_connection(ws_stream))
+}
+
+#[cfg(not(unix))]
+async fn connect_unix_websocket(_pid: i32) -> Result<WsConnection> {
+    anyhow::bail!("REPL over Unix sockets is only supported on Unix")
 }
 
 type DynWsSink = Pin<Box<dyn Sink<WsMessage, Error = WsError> + Send>>;

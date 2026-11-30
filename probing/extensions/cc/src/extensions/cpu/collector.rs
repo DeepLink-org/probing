@@ -346,6 +346,7 @@ impl CpuCollector {
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     pub fn utilization_row_count(&self) -> usize {
         let guard = lock_cpu_collector(&self.tables);
         let tables = match guard.as_ref() {
@@ -599,6 +600,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn collector_writes_bounded_utilization_rows() {
         let _guard = lock_test_env();

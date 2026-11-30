@@ -20,7 +20,9 @@ use anyhow::{bail, Context, Result};
 use clap::ValueEnum;
 use probing_memtable::{DType, MemTable};
 
-use super::common::{scan_all, shm_name, temp_path, unique_token, Attach};
+#[cfg(unix)]
+use super::common::shm_name;
+use super::common::{scan_all, temp_path, unique_token, Attach};
 use crate::cli::bench::args::{Backend, MpArgs};
 use crate::cli::bench::metrics::Report;
 use crate::cli::bench::workload::RowGen;
@@ -50,6 +52,7 @@ fn orchestrate(args: &MpArgs, json: bool, seed: u64) -> Result<()> {
     // Create the shared backing and keep it alive for the whole run.
     let (attach, _creator) = match args.backend {
         Backend::Heap => bail!("mp requires a shared backend (shm/file/shared), not heap"),
+        #[cfg(unix)]
         Backend::Shm => {
             let name = shm_name();
             let creator = MemTable::shm(
@@ -60,6 +63,8 @@ fn orchestrate(args: &MpArgs, json: bool, seed: u64) -> Result<()> {
             )?;
             (Attach::Shm(name), creator)
         }
+        #[cfg(not(unix))]
+        Backend::Shm => bail!("shared-memory backends are only supported on Unix"),
         Backend::File => {
             let path = temp_path("mp");
             let creator = MemTable::file_at(

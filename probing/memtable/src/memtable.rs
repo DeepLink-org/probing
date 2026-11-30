@@ -1392,6 +1392,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)]
     #[test]
     fn shared_backing_roundtrip_and_cleanup() {
         let base = std::env::temp_dir().join(format!(

@@ -6,9 +6,16 @@ use crate::cluster_report_backoff::{classify_report_outcome, ReportBackoff, Repo
 use probing_proto::prelude::{Node, NodeReportResponse};
 
 pub fn get_hostname() -> Result<String> {
-    let uname = nix::sys::utsname::uname()?;
-    let hostname = uname.nodename().to_string_lossy().to_string();
-    Ok(hostname)
+    #[cfg(unix)]
+    {
+        let uname = nix::sys::utsname::uname()?;
+        let hostname = uname.nodename().to_string_lossy().to_string();
+        Ok(hostname)
+    }
+    #[cfg(not(unix))]
+    {
+        Ok(std::env::var("COMPUTERNAME").unwrap_or_else(|_| "localhost".to_string()))
+    }
 }
 
 fn node_hostname() -> String {

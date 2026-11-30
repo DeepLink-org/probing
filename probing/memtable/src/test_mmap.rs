@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(dead_code))]
+
 use memmap2::MmapMut;
 use std::fs::{File, OpenOptions};
 use std::path::PathBuf;

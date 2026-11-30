@@ -1434,6 +1434,7 @@ mod tests {
         panic!("could not claim registry slot for tid={tid}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn register_main_os_tid_is_idempotent() {
         register_main_os_tid();
@@ -1485,6 +1486,7 @@ mod tests {
         ));
     }
 
+    #[cfg(unix)]
     #[test]
     fn sigusr2_capture_guard_rejects_concurrent_request() {
         with_signal_test_lock(|| {

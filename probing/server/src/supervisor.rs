@@ -314,6 +314,7 @@ impl ServerSupervisor {
         self.start_component(ManagedComponent::ReportWorker, key, factory);
     }
 
+    #[cfg(unix)]
     pub(crate) fn start_local_listener<F, Fut>(&'static self, key: String, factory: F)
     where
         F: FnOnce(u64) -> Fut,

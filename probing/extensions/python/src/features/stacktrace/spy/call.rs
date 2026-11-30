@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(dead_code))]
+
 use crate::features::stacktrace::spy::python_bindings;
 use crate::features::stacktrace::spy::python_interpreters::FrameObject;
 use crate::features::stacktrace::spy::PYVERSION;

@@ -1,10 +1,15 @@
 use axum::extract::Query as AxumQuery;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+#[cfg(unix)]
 use http_body_util::{BodyExt, Full};
+#[cfg(unix)]
 use hyper::body::Bytes;
+#[cfg(unix)]
 use hyper::client::conn;
+#[cfg(unix)]
 use hyper::Request;
+#[cfg(unix)]
 use hyper_util::rt::TokioIo;
 use serde::Deserialize;
 
@@ -28,6 +33,7 @@ pub async fn query_local_pid(
     }
 }
 
+#[cfg(unix)]
 async fn forward_query_to_pid(pid: i32, body: String) -> anyhow::Result<String> {
     #[cfg(target_os = "linux")]
     let path = format!("\0probing-{pid}");
@@ -59,4 +65,9 @@ async fn forward_query_to_pid(pid: i32, body: String) -> anyhow::Result<String> 
         anyhow::bail!("target returned HTTP {status}: {text}");
     }
     Ok(text)
+}
+
+#[cfg(not(unix))]
+async fn forward_query_to_pid(_pid: i32, _body: String) -> anyhow::Result<String> {
+    anyhow::bail!("querying a local pid requires Unix domain sockets")
 }

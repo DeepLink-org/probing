@@ -11,7 +11,9 @@ use anyhow::{bail, Context, Result};
 use probing_memtable::memc::{ColdStore, Compactor, CompactorConfig};
 use probing_memtable::{DType, MemTable};
 
-use super::common::{scan_all, shm_name, temp_dir, temp_path, unique_token, Attach};
+#[cfg(unix)]
+use super::common::shm_name;
+use super::common::{scan_all, temp_dir, temp_path, unique_token, Attach};
 use crate::cli::bench::args::{Backend, MixedArgs};
 use crate::cli::bench::metrics::Report;
 use crate::cli::bench::workload::RowGen;
@@ -29,6 +31,7 @@ pub fn run(args: &MixedArgs, json: bool, seed: u64) -> Result<()> {
     let mut cleanup_file: Option<std::path::PathBuf> = None;
     let (attach, _creator) = match args.backend {
         Backend::Heap => bail!("mixed requires a shared backend (shm/file/shared), not heap"),
+        #[cfg(unix)]
         Backend::Shm => {
             let name = shm_name();
             let creator = MemTable::shm(
@@ -39,6 +42,8 @@ pub fn run(args: &MixedArgs, json: bool, seed: u64) -> Result<()> {
             )?;
             (Attach::Shm(name), creator)
         }
+        #[cfg(not(unix))]
+        Backend::Shm => bail!("shared-memory backends are only supported on Unix"),
         Backend::File => {
             let path = temp_path("mixed");
             cleanup_file = Some(path.clone());

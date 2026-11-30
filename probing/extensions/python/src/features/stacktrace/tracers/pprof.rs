@@ -1028,9 +1028,12 @@ pub fn flamegraph_json() -> String {
 mod tests {
     use super::*;
     use crate::features::stacktrace::metrics;
+    #[cfg(unix)]
     use crate::features::stacktrace::snapshot::{StackFlags, StackSnapshot, StackSource};
     use std::sync::Mutex;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
+    #[cfg(unix)]
+    use std::time::Instant;
 
     /// Serialize sampler-map mutation tests (non-signal).
     static SAMPLER_TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -1072,6 +1075,7 @@ mod tests {
         assert!(!accepts_main_thread_sample(10, None));
     }
 
+    #[cfg(unix)]
     #[test]
     fn fingerprint_hit_defers_fold_until_export() {
         with_sampler_lock(|| {
@@ -1110,6 +1114,7 @@ mod tests {
         });
     }
 
+    #[cfg(unix)]
     #[test]
     fn non_main_tid_increments_dropped_not_main() {
         with_sampler_lock(|| {

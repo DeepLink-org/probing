@@ -18,8 +18,10 @@ pub use sampler::{host_sampler, CpuHostSampler};
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     use super::sampler::host_sampler;
 
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn host_sampler_process_sample() {
         let sampler = host_sampler();
@@ -27,6 +29,7 @@ mod tests {
         assert!(sample.rss_bytes > 0 || sample.cputime_user_ns > 0);
     }
 
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn host_sampler_thread_sample() {
         let sampler = host_sampler();

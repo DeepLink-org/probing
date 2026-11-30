@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(dead_code))]
+
 pub(crate) mod python_bindings;
 
 pub(crate) mod python_interpreters;
@@ -90,7 +92,7 @@ thread_local! {
             stacks: Vec::new(),
             published: std::ptr::null(),
             published_pid: 0,
-            frame_eval: ffi::_PyEval_EvalFrameDefault,
+            frame_eval: ffi::default_eval_frame(),
         });
 }
 

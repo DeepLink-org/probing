@@ -153,7 +153,11 @@ runs:
       shell: bash
       run: |
         make venv
-        echo "PYTHON=${{ github.workspace }}/.venv/bin/python" >> "$GITHUB_ENV"
+        if [ "${RUNNER_OS}" = "Windows" ]; then
+          echo "PYTHON=$PWD/.venv/Scripts/python.exe" >> "$GITHUB_ENV"
+        else
+          echo "PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
+        fi
 
     - name: Verify uv.lock is present and current
       if: inputs.enable-uv == 'true' && inputs.uv-sync-groups != ''

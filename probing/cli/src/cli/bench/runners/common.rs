@@ -22,7 +22,13 @@ pub enum Attach {
 impl Attach {
     pub fn open(&self) -> io::Result<MemTable> {
         match self {
+            #[cfg(unix)]
             Attach::Shm(name) => MemTable::open_shm(name),
+            #[cfg(not(unix))]
+            Attach::Shm(_) => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "shared-memory memtables are only supported on Unix",
+            )),
             Attach::File(path) => MemTable::open_file_readonly(path),
         }
     }
