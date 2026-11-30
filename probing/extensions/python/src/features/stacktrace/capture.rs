@@ -3,13 +3,17 @@
 //! Handlers only copy raw PCs and eval-hook keys. Symbolize / merge / fold live
 //! in [`crate::features::stacktrace::parse`] and [`crate::features::stacktrace::fold`].
 
+#![cfg_attr(not(unix), allow(dead_code))]
+
 use std::cell::UnsafeCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::RwLock;
 use std::time::Duration;
 
+#[cfg_attr(not(unix), allow(unused_imports))]
 use core::ffi::{c_int, c_void};
+#[cfg(unix)]
 use nix::libc;
 use once_cell::sync::Lazy;
 use probing_proto::prelude::CallFrame;
@@ -283,6 +287,7 @@ pub fn current_tid() -> u64 {
     }
 }
 
+#[cfg(unix)]
 fn current_thread_name() -> Option<String> {
     let mut buf = [0 as libc::c_char; 64];
     let rc = unsafe { libc::pthread_getname_np(libc::pthread_self(), buf.as_mut_ptr(), buf.len()) };
@@ -297,6 +302,11 @@ fn current_thread_name() -> Option<String> {
     } else {
         Some(name)
     }
+}
+
+#[cfg(not(unix))]
+fn current_thread_name() -> Option<String> {
+    None
 }
 
 fn current_stack_bounds() -> (usize, usize) {

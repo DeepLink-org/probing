@@ -40,7 +40,7 @@ impl Version {
             #[cfg(windows)]
             {
                 if version.contains("32 bit") {
-                    error!("32-bit python is not yet supported on windows! See https://github.com/benfred/py-spy/issues/31 for updates");
+                    log::error!("32-bit python is not yet supported on windows! See https://github.com/benfred/py-spy/issues/31 for updates");
                     // we're panic'ing rather than returning an error, since we can't recover from this
                     // and returning an error would just get the calling code to fall back to other
                     // methods of trying to find the version

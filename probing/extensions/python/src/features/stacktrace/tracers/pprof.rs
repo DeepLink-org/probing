@@ -5,6 +5,8 @@
 //! / [`crate::features::stacktrace::merge`]; this module owns the ring buffer,
 //! timer, and folded output. Python frames always come from the [`super::vm`] tracer.
 
+#![cfg_attr(not(unix), allow(dead_code))]
+
 use std::cell::UnsafeCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
@@ -12,8 +14,11 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[cfg_attr(not(unix), allow(unused_imports))]
 use anyhow::{anyhow, Context, Result};
+#[cfg_attr(not(unix), allow(unused_imports))]
 use core::ffi::{c_int, c_void};
+#[cfg(unix)]
 use nix::libc;
 use once_cell::sync::Lazy;
 use serde_json::json;

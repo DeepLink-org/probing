@@ -249,7 +249,8 @@ root = Path(probing.__file__).resolve().parent; \
 assert (root / 'bundled_skills' / 'catalog.yaml').is_file(), f'missing bundled skills under {root}'; \
 assert not (root / 'bundled_web').exists(), f'legacy bundled_web must not be shipped under {root}'; \
 assert all(importlib.util.find_spec(m) for m in ('probing.skills.loader', 'probing.ext', 'probing.handlers')), 'missing probing.* modules in installed wheel'; \
-print('probing', probing.VERSION)"
+print('probing', probing.VERSION)" && \
+	PROBING=0 $(PYTHON) scripts/smoke_installed_wheel.py
 
 # Linux NCCL plugin copied into python/probing/libs/ for the wheel.
 ifeq ($(UNAME_S),Linux)

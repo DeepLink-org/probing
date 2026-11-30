@@ -147,7 +147,9 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           command: sdist
-          args: --out dist --features extension-module,gpu,kmsg
+          # `maturin sdist` has no --features flag (maturin 1.x usage is
+          # `maturin sdist --out <OUT>`); features only apply to wheel builds.
+          args: --out dist
           rust-toolchain: stable
 
       - name: Upload sdist
