@@ -40,6 +40,9 @@ pub fn get_overview() -> Result<Process> {
     #[cfg(target_os = "macos")]
     let threads = vec![];
 
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let threads = vec![];
+
     let info = Process {
         pid: myself,
         exe: std::env::current_exe()

@@ -4,6 +4,7 @@ use anyhow::Result;
 
 use super::app::build_app;
 
+#[cfg(unix)]
 fn local_socket_path() -> String {
     #[cfg(target_os = "linux")]
     {
@@ -20,6 +21,7 @@ fn local_socket_path() -> String {
     }
 }
 
+#[cfg(unix)]
 async fn serve_local(socket_path: String) -> Result<()> {
     #[cfg(not(target_os = "linux"))]
     if std::path::Path::new(&socket_path).exists() {
@@ -38,8 +40,14 @@ async fn serve_local(socket_path: String) -> Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
 pub async fn local_server() -> Result<()> {
     serve_local(local_socket_path()).await
+}
+
+#[cfg(not(unix))]
+pub async fn local_server() -> Result<()> {
+    anyhow::bail!("the local control listener requires Unix domain sockets")
 }
 
 /// Initialize the in-process engine and start the local control listener.
@@ -47,6 +55,7 @@ pub fn start_local() {
     crate::bootstrap::start_local();
 }
 
+#[cfg(unix)]
 pub(crate) fn start_local_listener() {
     let socket_path = local_socket_path();
     let key = socket_path.replace('\0', "@");
@@ -56,6 +65,9 @@ pub(crate) fn start_local_listener() {
             .map_err(|error| crate::failure::component_failed("local HTTP server", error))
     });
 }
+
+#[cfg(not(unix))]
+pub(crate) fn start_local_listener() {}
 
 pub async fn remote_server(addr: Option<String>) -> Result<()> {
     let addr = addr.unwrap_or_else(|| "0.0.0.0:0".to_string());
