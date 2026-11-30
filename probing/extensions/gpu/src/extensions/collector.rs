@@ -12,9 +12,12 @@ use probing_memtable::discover::ExposedTable;
 use probing_memtable::{DType, Schema, Value};
 use thiserror::Error;
 
-use super::backend::{
-    discover_backends, selected_backends, GpuBackend, GpuBackendKind, GpuMemorySample,
-};
+use super::backend::{discover_backends, selected_backends, GpuBackend, GpuMemorySample};
+#[cfg(any(
+    feature = "cuda",
+    not(any(target_os = "macos", target_os = "windows"))
+))]
+use super::backend::GpuBackendKind;
 
 #[cfg(feature = "cuda")]
 use super::backend::GpuMemoryModel;
