@@ -11,7 +11,9 @@ use anyhow::{bail, Context, Result};
 use probing_memtable::memc::{ColdStore, Compactor, CompactorConfig};
 use probing_memtable::{DType, MemTable};
 
-use super::common::{scan_all, shm_name, temp_dir, temp_path, unique_token, Attach};
+#[cfg(unix)]
+use super::common::shm_name;
+use super::common::{scan_all, temp_dir, temp_path, unique_token, Attach};
 use crate::cli::bench::args::{Backend, MixedArgs};
 use crate::cli::bench::metrics::Report;
 use crate::cli::bench::workload::RowGen;

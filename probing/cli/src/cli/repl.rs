@@ -10,8 +10,10 @@ use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncRead, AsyncWrite};
 #[cfg(unix)]
 use tokio::net::UnixStream;
+#[cfg(unix)]
+use tokio_tungstenite::client_async;
+use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Error as WsError;
-use tokio_tungstenite::{client_async, connect_async};
 use tokio_tungstenite::{tungstenite::Message as WsMessage, WebSocketStream as WsStream};
 
 use super::ctrl::ProbeEndpoint;

@@ -18,6 +18,7 @@ use crate::cli::bench::workload::{RowGen, WorkloadSpec};
 /// How a worker thread obtains its table handle.
 enum Source {
     Heap,
+    #[cfg_attr(not(unix), allow(dead_code))]
     Shm(String),
     File(std::path::PathBuf),
 }
