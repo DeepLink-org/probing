@@ -215,7 +215,7 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           target: x64
-          args: --release --out dist --find-interpreter --features extension-module,gpu,gpu-cuda,kmsg
+          args: --release --out dist --find-interpreter --features extension-module,gpu,kmsg
           sccache: "true"
           rust-toolchain: stable
 
