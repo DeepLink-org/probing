@@ -1074,6 +1074,7 @@ mod tests {
         assert!(!accepts_main_thread_sample(10, None));
     }
 
+    #[cfg(unix)]
     #[test]
     fn fingerprint_hit_defers_fold_until_export() {
         with_sampler_lock(|| {
@@ -1112,6 +1113,7 @@ mod tests {
         });
     }
 
+    #[cfg(unix)]
     #[test]
     fn non_main_tid_increments_dropped_not_main() {
         with_sampler_lock(|| {

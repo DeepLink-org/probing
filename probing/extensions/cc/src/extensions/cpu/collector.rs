@@ -599,6 +599,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn collector_writes_bounded_utilization_rows() {
         let _guard = lock_test_env();

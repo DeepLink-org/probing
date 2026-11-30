@@ -1434,6 +1434,7 @@ mod tests {
         panic!("could not claim registry slot for tid={tid}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn register_main_os_tid_is_idempotent() {
         register_main_os_tid();
