@@ -285,6 +285,7 @@ pub fn current_tid() -> u64 {
     }
 }
 
+#[cfg(unix)]
 fn current_thread_name() -> Option<String> {
     let mut buf = [0 as libc::c_char; 64];
     let rc = unsafe { libc::pthread_getname_np(libc::pthread_self(), buf.as_mut_ptr(), buf.len()) };
@@ -299,6 +300,11 @@ fn current_thread_name() -> Option<String> {
     } else {
         Some(name)
     }
+}
+
+#[cfg(not(unix))]
+fn current_thread_name() -> Option<String> {
+    None
 }
 
 fn current_stack_bounds() -> (usize, usize) {
