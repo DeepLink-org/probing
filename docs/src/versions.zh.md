@@ -4,7 +4,7 @@
 
 ## 当前版本
 
-**Probing v0.2.5**（本仓库最新）
+**Probing v0.2.6**（本仓库最新）
 
 ```bash
 pip show probing
