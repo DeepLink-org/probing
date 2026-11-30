@@ -1,3 +1,5 @@
+#![cfg_attr(not(unix), allow(dead_code))]
+
 pub(crate) mod python_bindings;
 
 pub(crate) mod python_interpreters;
