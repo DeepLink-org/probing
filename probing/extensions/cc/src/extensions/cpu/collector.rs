@@ -346,6 +346,7 @@ impl CpuCollector {
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     pub fn utilization_row_count(&self) -> usize {
         let guard = lock_cpu_collector(&self.tables);
         let tables = match guard.as_ref() {

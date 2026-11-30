@@ -18,6 +18,7 @@ pub use sampler::{host_sampler, CpuHostSampler};
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     use super::sampler::host_sampler;
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
