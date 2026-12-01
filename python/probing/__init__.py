@@ -19,7 +19,7 @@ from probing._entrypoint import (
     is_probing_cli,
 )
 
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 
 if is_lightweight_module() or is_elastic_supervisor():
     __all__ = ["VERSION"]
