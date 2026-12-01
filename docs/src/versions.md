@@ -5,7 +5,7 @@ current release in this repository (`Cargo.toml` / `pyproject.toml`).
 
 ## Current Version
 
-**Probing v0.2.6** (latest in this repo)
+**Probing v0.2.7** (latest in this repo)
 
 Check your install:
 

@@ -1,6 +1,6 @@
 [project]
 name = "probing"
-version = "0.2.6"
+version = "0.2.7"
 description = "Dynamic Performance Profiler for Distributed AI"
 readme = "README.md"
 authors = [
