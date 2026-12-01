@@ -92,10 +92,6 @@ jobs:
           path: dist
 
   windows:
-    # The Windows build still fails in the Unix-only setup path
-    # (make venv uses .venv/bin/python). Keep the job for signal, but do not
-    # let it block releasing the Linux/macOS/sdist artifacts.
-    continue-on-error: true
     runs-on: windows-latest
     strategy:
       matrix:
@@ -165,7 +161,7 @@ jobs:
   deploy:
     name: Publish to PyPI
     runs-on: ubuntu-latest
-    needs: [linux, macos, sdist]
+    needs: [linux, macos, windows, sdist]
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
     steps:
       - uses: actions/download-artifact@v4
@@ -178,5 +174,6 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
+          skip-existing: true
           user: __token__
           password: ${{ secrets.PYPI_API_TOKEN }}
