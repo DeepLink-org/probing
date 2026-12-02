@@ -519,12 +519,21 @@ def init_job(
     *,
     address: str = "auto",
     runtime_env: Optional[dict[str, Any]] = None,
+    propagate_worker_env: bool = False,
     **ray_init_kwargs: Any,
 ):
-    """``ray.init`` with probing activated in every worker.
+    """``ray.init`` for the probing driver (probing stays driver-local).
 
-    Call this before creating actors/tasks. Existing actor-level
-    ``runtime_env`` entries are merged; explicit actor env vars still win.
+    ``propagate_worker_env=True`` re-enables the legacy behaviour of merging
+    ``worker_runtime_env()`` into the job-level runtime_env so every Ray
+    worker inherits ``PROBING*`` vars. It is opt-in because job-level env
+    propagation breaks GPU placement of lmdeploy engine child actors under
+    Ray: every ``RayWorkerWrapper`` falls back to physical device 0 and the
+    engines pile onto one card until they OOM (single-variable reproduced
+    with Ray 2.58 + lmdeploy 0.17.0 on 8xH200; lmdeploy's child-actor
+    ``PYTORCH_CUDA_ALLOC_CONF`` rewrite is also lost through this path).
+    Worker-side probing activation does not depend on the propagated vars
+    in the current stack, so the default keeps telemetry driver-local.
     """
 
     import ray
@@ -533,10 +542,11 @@ def init_job(
         return None
 
     merged: dict[str, Any] = dict(runtime_env or {})
-    merged_env = dict(merged.get("env_vars") or {})
-    merged_env.update(worker_runtime_env())
-    merged["env_vars"] = merged_env
-    result = ray.init(address=address, runtime_env=merged, **ray_init_kwargs)
+    if propagate_worker_env:
+        merged_env = dict(merged.get("env_vars") or {})
+        merged_env.update(worker_runtime_env())
+        merged["env_vars"] = merged_env
+    result = ray.init(address=address, runtime_env=merged or None, **ray_init_kwargs)
     start_memory_sampler()
     return result
 
