@@ -134,18 +134,28 @@ def _scan_sidecars(timestamp):
     return rows
 
 
-def sample_once():
-    from ray.util.state import list_actors
+def _ray_actors():
+    """ALIVE actors from the Ray state API; [] when Ray is absent or down."""
 
-    timestamp = time.time_ns() // 1000
     try:
-        actors = list_actors(
+        from ray.util.state import list_actors
+    except ImportError:
+        # No ray in this process: the psutil scans below still cover local
+        # ``ray::`` workers and sidecar services.
+        return []
+    try:
+        return list_actors(
             detail=True,
             filters=[("state", "=", "ALIVE")],
             limit=10000,
         )
     except Exception:
-        actors = []
+        return []
+
+
+def sample_once():
+    timestamp = time.time_ns() // 1000
+    actors = _ray_actors()
 
     rows = 0
     for actor in actors:
