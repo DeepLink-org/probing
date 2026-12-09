@@ -19,4 +19,5 @@ Submodules:
 - `slime`: Slime adapter — cmdline/env → neutral process roles; Slime router registration.
 - `rl_data`: Framework-neutral RL run, metric, sampler, sample, and benchmark tables.
 - `xtuner`: XTuner experiment-writer and trajectory adapter for the RL tables.
+- `sidecar`: Classify non-actor sidecar services (e.g. Mooncake Store) for `rl.actor_memory`.
 """

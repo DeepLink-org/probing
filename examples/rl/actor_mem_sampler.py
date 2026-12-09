@@ -13,6 +13,13 @@ The primary source is the Ray dashboard/state API
 actors are still initializing, or when dashboard state is incomplete -- the
 sampler falls back to scanning local ``ray::`` worker processes with psutil.
 The RL launch script starts Ray with ``--include-dashboard=true``.
+
+The sampler also scans non-actor sidecar services every cycle (state
+``SERVICE``), so host pools owned outside Ray -- e.g. the Mooncake Store
+daemon used by LMDeploy RL for versioned KV/state caching -- show up in the
+same table. Processes match by lowercase substring against the cmdline/name;
+override the default ``mooncake`` with ``PROBING_SIDECAR_MEMORY_PROCESSES``
+(comma-separated; a value with no entries, e.g. ``,``, disables the scan).
 """
 
 import os
@@ -23,6 +30,7 @@ import psutil
 import probing
 
 from probing.ext.ray import RAY_ACTOR_INFRA_CLASSES, actor_class_from_process_title
+from probing.ext.sidecar import classify_sidecar, sidecar_patterns
 
 FIELDS = [
     "ts",
@@ -103,6 +111,29 @@ def _scan_processes(timestamp):
     return rows
 
 
+def _scan_sidecars(timestamp):
+    """Sample non-actor sidecar services (e.g. the Mooncake Store daemon)."""
+
+    rows = 0
+    patterns = sidecar_patterns()
+    if not patterns:
+        return rows
+    self_pid = os.getpid()
+    for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+        if proc.pid == self_pid:
+            continue
+        cmdline = proc.info.get("cmdline") or []
+        # ``ray::`` workers are actor rows; never double-report them here.
+        if actor_class_from_process_title(cmdline[0] if cmdline else ""):
+            continue
+        actor_class = classify_sidecar(cmdline, proc.info.get("name") or "", patterns)
+        if not actor_class:
+            continue
+        if _append_sample(proc, timestamp, actor_class=actor_class, state="SERVICE"):
+            rows += 1
+    return rows
+
+
 def sample_once():
     from ray.util.state import list_actors
 
@@ -138,7 +169,9 @@ def sample_once():
 
     if rows == 0:
         rows = _scan_processes(timestamp)
-    return rows
+    # Sidecar services own memory outside Ray; sample them every cycle
+    # regardless of whether the state API or the fallback produced actors.
+    return rows + _scan_sidecars(timestamp)
 
 
 def _loop():

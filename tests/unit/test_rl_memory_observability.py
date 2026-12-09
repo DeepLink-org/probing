@@ -64,3 +64,46 @@ def test_actor_class_from_process_title():
     )
     assert actor_class_from_process_title("python train.py") == ""
     assert "IDLE" in RAY_ACTOR_INFRA_CLASSES
+
+
+def test_sidecar_patterns_default_and_env(monkeypatch):
+    from probing.ext.sidecar import DEFAULT_SIDECAR_PATTERNS, sidecar_patterns
+
+    assert sidecar_patterns() == DEFAULT_SIDECAR_PATTERNS == ("mooncake",)
+
+    monkeypatch.setenv("PROBING_SIDECAR_MEMORY_PROCESSES", "Mooncake-Store, , etcd")
+    assert sidecar_patterns() == ("mooncake-store", "etcd")
+
+    monkeypatch.setenv("PROBING_SIDECAR_MEMORY_PROCESSES", "   ")
+    assert sidecar_patterns() == ("mooncake",)
+
+    # An explicit empty list disables the sidecar scan.
+    monkeypatch.setenv("PROBING_SIDECAR_MEMORY_PROCESSES", ",")
+    assert sidecar_patterns() == ()
+
+
+def test_classify_sidecar_matches_cmdline_and_name():
+    from probing.ext.sidecar import classify_sidecar
+
+    assert (
+        classify_sidecar(
+            ["/opt/mooncake/bin/mooncake-store", "--master", "127.0.0.1:50051"],
+            "mooncake-store",
+        )
+        == "mooncake-store"
+    )
+    assert (
+        classify_sidecar(["python", "-m", "mooncake.store.service"], "python")
+        == "mooncake.store.service"
+    )
+    assert (
+        classify_sidecar(
+            ["python", "/srv/rl/mooncake_master.py", "--port", "9000"], "python"
+        )
+        == "mooncake_master"
+    )
+    # No pattern hit -> not a sidecar; Ray workers stay actor rows.
+    assert classify_sidecar(["python", "train.py"], "python") == ""
+    assert (
+        classify_sidecar(["ray::TrainingWorker.__init__"], "ray::TrainingWorker") == ""
+    )
