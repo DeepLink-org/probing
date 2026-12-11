@@ -87,7 +87,7 @@ pub fn HostMemoryPage() -> Element {
     rsx! {
         WorkspacePage {
             title: "Host Memory".to_string(),
-            subtitle: "Per-actor host RSS/USS/PSS from the driver-side rl.actor_memory sampler. RSS includes shared pages; use USS/PSS for private memory.".to_string(),
+            subtitle: "Per-actor host RSS/USS/PSS from the driver-side rl.actor_memory sampler. RSS includes shared pages; use USS/PSS for private memory. Sidecar services such as the Mooncake Store daemon appear with a SERVICE badge.".to_string(),
             actions: Some(rsx! {
                 a {
                     href: with_base("/memory"),
@@ -126,7 +126,7 @@ pub fn HostMemoryPage() -> Element {
                 EvidenceSurface {
                     EvidenceSection {
                         title: "Actors".to_string(),
-                        subtitle: Some("Latest sample per Ray actor PID; totals are the sum of those latest rows.".to_string()),
+                        subtitle: Some("Latest sample per PID; Ray actors plus SERVICE sidecars (e.g. mooncake-store). Totals are the sum of those latest rows.".to_string()),
                         HostSummary { actors: actors.clone() }
                     }
                     EvidenceSection {
