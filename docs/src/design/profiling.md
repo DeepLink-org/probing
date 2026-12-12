@@ -42,6 +42,13 @@ Concurrent sessions would make event ownership, stop, and cleanup ambiguous. The
 at optimizer-step boundaries so windows across ranks can be aligned by training coordinates rather
 than by the instant at which a control request arrived.
 
+Inference can open an explicit capture without an optimizer. From the thread running the model,
+call `get_controller().start_inference()` from `probing.profiling.torch_profiler`, run the request,
+and call `stop_inference()` on that same thread. Pass `timeline_path` to write a Kineto Chrome trace,
+or `error` to mark an interrupted request as failed. Both SQL tables use the same capture ID, and
+inference captures report `steps_profiled = 0`. Use `torch.profiler.record_function` to mark stages
+inside the window. Enable `record_shapes=True` only when tensor shapes are needed.
+
 Aggregation and format conversion happen only after the window closes. This keeps
 `key_averages()`, raw-event traversal, and JSON generation off the training hot path. Finalization
 prefers op/kernel aggregates; when aggregation is unavailable it preserves a bounded raw-event

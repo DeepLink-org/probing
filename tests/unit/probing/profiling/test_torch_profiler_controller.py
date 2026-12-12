@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from unittest.mock import MagicMock
 
@@ -160,3 +161,50 @@ def test_double_start_raises(monkeypatch):
     ctrl.start(steps=1, trigger="a")
     with pytest.raises(RuntimeError, match="already running"):
         ctrl.start(steps=1, trigger="b")
+
+
+def test_inference_starts_without_optimizer_and_exports(monkeypatch, tmp_path):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    ctrl = ProfilerController()
+    timeline = tmp_path / "inference.json"
+    matrix = torch.ones(4, 4)
+
+    ctrl.start_inference(trigger="inference/unit")
+    try:
+        with pytest.raises(RuntimeError, match="already running"):
+            ctrl.start(steps=1)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with pytest.raises(RuntimeError, match="thread that started"):
+                executor.submit(ctrl.stop_inference).result()
+        assert ctrl.is_running
+        with torch.inference_mode():
+            torch.mm(matrix, matrix)
+    finally:
+        capture_id = ctrl.stop_inference(timeline_path=str(timeline))
+
+    capture, = get_session_store().captures()
+    assert capture.capture_id == capture_id
+    assert capture.trigger == "inference/unit"
+    assert capture.steps_profiled == 0
+    assert capture.status == "completed"
+    assert any(row.bucket_name == "aten::mm" for row in get_session_store().hotspots())
+    assert '"traceEvents"' in timeline.read_text(encoding="utf-8")
+    assert not ctrl.is_running
+    with pytest.raises(RuntimeError, match="no inference capture"):
+        ctrl.stop_inference()
+
+
+def test_failed_inference_allows_another_capture(monkeypatch):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    ctrl = ProfilerController()
+    ctrl.start_inference()
+    capture_id = ctrl.stop_inference(error="inference failed")
+    capture, = get_session_store().captures()
+    assert capture.capture_id == capture_id
+    assert capture.status == "failed"
+    assert capture.error == "inference failed"
+
+    ctrl.start_inference()
+    assert ctrl.stop_inference() != capture_id

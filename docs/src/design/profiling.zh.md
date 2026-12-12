@@ -36,6 +36,12 @@ TorchProbe 自身，不能被误读为 Kineto 的成本。
 难以归属事件，也会让停止和清理失去确定边界。capture 在 optimizer step 边界推进，使不同 rank 的
 窗口可以用训练坐标对齐，而不是依赖控制请求到达的瞬间。
 
+纯推理可以显式开启采集窗口。执行模型的线程从 `probing.profiling.torch_profiler` 获取
+`get_controller()`，调用 `start_inference()`，处理请求后在同一线程调用 `stop_inference()`。
+传入 `timeline_path` 可写出 Kineto Chrome 时间线，传入 `error` 可将异常中断的请求标记为失败。
+两张 SQL 表使用同一个 capture ID，推理窗口的 `steps_profiled` 为 0。可以用
+`torch.profiler.record_function` 标注窗口内的阶段。需要查看张量形状时再开启 `record_shapes=True`。
+
 窗口关闭后才做聚合和格式转换，避免把 `key_averages()`、原始事件遍历和 JSON 生成放进训练热路径。
 结束处理优先产生 op/kernel 聚合；聚合不可用时保留有界原始事件，并显式记录 `truncated`，不把
 不完整结果伪装成完整结果。

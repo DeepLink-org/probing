@@ -34,7 +34,7 @@ def _now_us() -> int:
 
 
 class ProfilerController:
-    """Drive ``torch.profiler`` for N optimizer steps and publish hotspot rows.
+    """Capture optimizer steps or an explicit inference window and publish hotspot rows.
 
     Captures stay in the bounded :class:`SessionStore` and are exposed through
     ``python.profile_capture`` / ``python.profile_hotspot``. They are not written
@@ -53,6 +53,7 @@ class ProfilerController:
         self._cached_timeline: Optional[str] = None
         self._timeline_exported = False
         self._running = False
+        self._inference_thread: Optional[int] = None
 
     @property
     def is_running(self) -> bool:
@@ -69,6 +70,48 @@ class ProfilerController:
                 "trigger": self._trigger,
                 "latest_capture_id": latest,
             }
+
+    def start_inference(
+        self, *, trigger: str = "inference", record_shapes: bool = False
+    ) -> None:
+        """Start a capture immediately on the thread that executes inference."""
+        if not HAS_TORCH:
+            raise ImportError("PyTorch is not installed")
+
+        with self._lock:
+            if self._running:
+                raise RuntimeError("profiler already running")
+            activities = [torch.profiler.ProfilerActivity.CPU]
+            if torch.cuda.is_available():
+                activities.append(torch.profiler.ProfilerActivity.CUDA)
+            profiler = torch.profiler.profile(
+                activities=activities, record_shapes=record_shapes
+            )
+            started_at_us = _now_us()
+            profiler.__enter__()
+
+            self._profiler = profiler
+            self._steps_target = 0
+            self._step_count = 0
+            self._trigger = trigger
+            self._started_at_us = started_at_us
+            self._cached_timeline = None
+            self._timeline_exported = False
+            self._inference_thread = threading.get_ident()
+            self._running = True
+
+    def stop_inference(
+        self, *, timeline_path: Optional[str] = None, error: str = ""
+    ) -> Optional[str]:
+        """Finish the active inference capture on its owning thread."""
+        with self._lock:
+            if self._inference_thread is None:
+                raise RuntimeError("no inference capture is running")
+            return self._finalize_capture(
+                status="failed" if error else "completed",
+                error=error,
+                timeline_path=timeline_path,
+            )
 
     def start(self, *, steps: int = 1, trigger: str = "manual") -> None:
         if not HAS_TORCH:
@@ -198,10 +241,20 @@ class ProfilerController:
         self._hook_handle = None
 
     def _finalize_capture(
-        self, *, status: str = "completed", error: str = ""
+        self,
+        *,
+        status: str = "completed",
+        error: str = "",
+        timeline_path: Optional[str] = None,
     ) -> Optional[str]:
         if not self._running and self._profiler is None:
             return get_session_store().latest_capture_id()
+
+        owner = self._inference_thread
+        if owner is not None and owner != threading.get_ident():
+            raise RuntimeError("finish inference profiling on the thread that started it")
+        ended_at_us = _now_us() if owner is not None else None
+        self._inference_thread = None
 
         self._remove_hook()
         profiler = self._profiler
@@ -226,6 +279,7 @@ class ProfilerController:
                     trigger=trigger,
                     steps_profiled=steps_done,
                     started_at_us=started,
+                    ended_at_us=ended_at_us,
                     status=status,
                     error=error,
                 )
@@ -239,6 +293,8 @@ class ProfilerController:
                 )
             except Exception as exc:
                 logger.warning("failed to compile profile capture: %s", exc)
+            if timeline_path is not None:
+                profiler.export_chrome_trace(timeline_path)
         return capture.capture_id if capture is not None else None
 
 
