@@ -47,6 +47,20 @@ fn profile_hotspot_schema() -> SchemaRef {
     ]))
 }
 
+fn profile_scope_hotspot_schema() -> SchemaRef {
+    SchemaRef::new(Schema::new(vec![
+        Field::new("capture_id", DataType::Utf8, true),
+        Field::new("scope_id", DataType::Int64, true),
+        Field::new("scope_name", DataType::Utf8, true),
+        Field::new("scope_start_us", DataType::Float64, true),
+        Field::new("scope_duration_us", DataType::Float64, true),
+        Field::new("bucket_kind", DataType::Utf8, true),
+        Field::new("bucket_name", DataType::Utf8, true),
+        Field::new("calls", DataType::Int64, true),
+        Field::new("total_us", DataType::Float64, true),
+    ]))
+}
+
 fn dict_opt_i64(dict: &Bound<'_, PyDict>, key: &str) -> Option<i64> {
     dict.get_item(key)
         .ok()
@@ -203,6 +217,49 @@ pub fn profile_hotspot_batches() -> TableResult<Vec<RecordBatch>> {
             Arc::new(Float64Array::from(pct_of_capture)),
             Arc::new(StringArray::from(module_hint)),
         ];
+        Ok(vec![try_record_batch(schema, columns)?])
+    })
+}
+
+pub fn profile_scope_hotspot_batches() -> TableResult<Vec<RecordBatch>> {
+    Python::attach(|py| {
+        let schema = profile_scope_hotspot_schema();
+        let module = py.import("probing.profiling.torch_profiler.sql")?;
+        let raw = module.call_method0("profile_scope_hotspot_rows")?;
+        let rows = raw.cast::<PyList>()?;
+        let dictionaries = rows
+            .iter()
+            .map(|row| {
+                row.cast_into::<PyDict>().map_err(|_| {
+                    PythonTableError::BatchBuild("profile_scope_hotspot row not dict".into())
+                })
+            })
+            .collect::<TableResult<Vec<_>>>()?;
+
+        let columns: Vec<ArrayRef> = schema
+            .fields()
+            .iter()
+            .map(|field| {
+                let key = field.name();
+                let column: ArrayRef = match field.data_type() {
+                    DataType::Utf8 => Arc::new(StringArray::from_iter(
+                        dictionaries.iter().map(|row| dict_opt_str(row, key)),
+                    )),
+                    DataType::Float64 => Arc::new(Float64Array::from_iter(
+                        dictionaries.iter().map(|row| dict_opt_f64(row, key)),
+                    )),
+                    DataType::Int64 => Arc::new(Int64Array::from_iter(
+                        dictionaries.iter().map(|row| dict_opt_i64(row, key)),
+                    )),
+                    other => {
+                        return Err(PythonTableError::BatchBuild(format!(
+                            "unsupported profile scope column type {other}"
+                        )))
+                    }
+                };
+                Ok(column)
+            })
+            .collect::<TableResult<_>>()?;
         Ok(vec![try_record_batch(schema, columns)?])
     })
 }

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import probing
+import pytest
+from probing.profiling.torch_profiler import get_controller
 from probing.profiling.torch_profiler.session_store import CaptureRecord, HotspotRecord
 from probing.profiling.torch_profiler.session_store import get_session_store
 
@@ -99,3 +101,38 @@ def test_profile_capture_sql_q8_quality():
     assert row["status"] == "completed"
     assert int(row["event_count"]) == 3
     assert int(row["truncated"]) == 0
+
+
+def test_scope_hotspot_sql_from_real_inference(monkeypatch):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    controller = get_controller()
+    model = torch.nn.Sequential(torch.nn.Linear(4, 4), torch.nn.ReLU()).eval()
+    inputs = torch.ones(2, 4)
+    controller.start_inference(scope_prefix="decoder/custom/")
+    try:
+        with torch.inference_mode():
+            with torch.profiler.record_function("decoder/custom/block"):
+                model(inputs)
+            with torch.profiler.record_function("decoder/custom/block"):
+                model(inputs)
+            with torch.profiler.record_function("ignored/block"):
+                model(inputs)
+    finally:
+        capture_id = controller.stop_inference()
+
+    assert capture_id is not None
+    rows = probing.query(
+        f"""
+        SELECT s.scope_id, s.scope_name, s.calls, s.total_us
+        FROM python.profile_scope_hotspot s
+        JOIN python.profile_capture c ON c.capture_id = s.capture_id
+        WHERE c.capture_id = '{capture_id}' AND c.status = 'completed'
+          AND s.bucket_kind = 'cpu_op' AND s.bucket_name = 'aten::linear'
+        ORDER BY s.scope_id
+        """
+    )
+    assert rows["scope_id"].tolist() == [1, 2]
+    assert rows["calls"].tolist() == [1, 1]
+    assert rows["scope_name"].tolist() == ["decoder/custom/block"] * 2
+    assert all(rows["total_us"] > 0)

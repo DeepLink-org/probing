@@ -13,9 +13,11 @@ import os
 import tempfile
 import threading
 import time
+from pathlib import Path
 from typing import Any, Optional
 
-from .adaptor import compile_from_profiler
+from .adaptor import _max_events, compile_from_profiler
+from .scope import attribute_scopes
 from .session_store import CaptureRecord, get_session_store
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,7 @@ class ProfilerController:
         self._timeline_exported = False
         self._running = False
         self._inference_thread: Optional[int] = None
+        self._scope_prefix: Optional[str] = None
 
     @property
     def is_running(self) -> bool:
@@ -72,9 +75,15 @@ class ProfilerController:
             }
 
     def start_inference(
-        self, *, trigger: str = "inference", record_shapes: bool = False
+        self,
+        *,
+        trigger: str = "inference",
+        record_shapes: bool = False,
+        scope_prefix: Optional[str] = None,
     ) -> None:
-        """Start a capture immediately on the thread that executes inference."""
+        """Start a capture on the inference thread; opt into matching named scopes."""
+        if scope_prefix == "":
+            raise ValueError("scope_prefix must be non-empty")
         if not HAS_TORCH:
             raise ImportError("PyTorch is not installed")
 
@@ -98,6 +107,7 @@ class ProfilerController:
             self._cached_timeline = None
             self._timeline_exported = False
             self._inference_thread = threading.get_ident()
+            self._scope_prefix = scope_prefix
             self._running = True
 
     def stop_inference(
@@ -252,9 +262,12 @@ class ProfilerController:
 
         owner = self._inference_thread
         if owner is not None and owner != threading.get_ident():
-            raise RuntimeError("finish inference profiling on the thread that started it")
+            raise RuntimeError(
+                "finish inference profiling on the thread that started it"
+            )
         ended_at_us = _now_us() if owner is not None else None
         self._inference_thread = None
+        scope_prefix, self._scope_prefix = self._scope_prefix, None
 
         self._remove_hook()
         profiler = self._profiler
@@ -283,7 +296,32 @@ class ProfilerController:
                     status=status,
                     error=error,
                 )
-                get_session_store().add_capture(capture, hotspots)
+                scope_hotspots = []
+                if scope_prefix is not None:
+                    try:
+                        if timeline_path is None:
+                            with tempfile.TemporaryDirectory(
+                                prefix="probing-profile-"
+                            ) as tmp:
+                                events = _export_trace_events(
+                                    profiler, Path(tmp) / "trace.json"
+                                )
+                        else:
+                            events = _export_trace_events(profiler, Path(timeline_path))
+                        scope_hotspots, truncated = attribute_scopes(
+                            events,
+                            scope_prefix,
+                            capture.capture_id,
+                            max_rows=_max_events(),
+                        )
+                        capture.truncated |= truncated
+                    except Exception as exc:
+                        capture.status = "failed"
+                        capture.error = (
+                            capture.error or f"scope attribution failed: {exc}"
+                        )
+                        logger.warning("profile scope attribution failed: %s", exc)
+                get_session_store().add_capture(capture, hotspots, scope_hotspots)
                 logger.info(
                     "profile capture %s: %d hotspots, step=%d status=%s",
                     capture.capture_id,
@@ -293,9 +331,15 @@ class ProfilerController:
                 )
             except Exception as exc:
                 logger.warning("failed to compile profile capture: %s", exc)
-            if timeline_path is not None:
+            if timeline_path is not None and (scope_prefix is None or capture is None):
                 profiler.export_chrome_trace(timeline_path)
         return capture.capture_id if capture is not None else None
+
+
+def _export_trace_events(profiler: Any, path: Path) -> list[dict[str, Any]]:
+    profiler.export_chrome_trace(str(path))
+    with path.open(encoding="utf-8") as trace:
+        return json.load(trace)["traceEvents"]
 
 
 _CONTROLLER: Optional[ProfilerController] = None

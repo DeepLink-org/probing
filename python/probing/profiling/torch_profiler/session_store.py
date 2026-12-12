@@ -52,28 +52,48 @@ class HotspotRecord:
 
 
 @dataclass
+class ScopeHotspotRecord:
+    capture_id: str
+    scope_id: int
+    scope_name: str
+    scope_start_us: float
+    scope_duration_us: float
+    bucket_kind: str
+    bucket_name: str
+    calls: int = 0
+    total_us: float = 0.0
+
+
+@dataclass
 class SessionStore:
     """Bounded in-memory captures + hotspot fact rows."""
 
     max_sessions: int = field(default_factory=_max_sessions)
     _captures: list[CaptureRecord] = field(default_factory=list)
     _hotspots: list[HotspotRecord] = field(default_factory=list)
+    _scope_hotspots: list[ScopeHotspotRecord] = field(default_factory=list)
     _lock: threading.RLock = field(default_factory=threading.RLock)
 
     def add_capture(
         self,
         capture: CaptureRecord,
         hotspots: list[HotspotRecord],
+        scope_hotspots: Optional[list[ScopeHotspotRecord]] = None,
     ) -> None:
         with self._lock:
             self._captures.append(capture)
             self._hotspots.extend(hotspots)
+            if scope_hotspots:
+                self._scope_hotspots.extend(scope_hotspots)
             overflow = len(self._captures) - self.max_sessions
             if overflow > 0:
                 drop_ids = {c.capture_id for c in self._captures[:overflow]}
                 self._captures = self._captures[overflow:]
                 self._hotspots = [
                     h for h in self._hotspots if h.capture_id not in drop_ids
+                ]
+                self._scope_hotspots = [
+                    h for h in self._scope_hotspots if h.capture_id not in drop_ids
                 ]
 
     def captures(self) -> list[CaptureRecord]:
@@ -83,6 +103,10 @@ class SessionStore:
     def hotspots(self) -> list[HotspotRecord]:
         with self._lock:
             return list(self._hotspots)
+
+    def scope_hotspots(self) -> list[ScopeHotspotRecord]:
+        with self._lock:
+            return list(self._scope_hotspots)
 
     def latest_capture_id(self) -> Optional[str]:
         with self._lock:
@@ -94,6 +118,7 @@ class SessionStore:
         with self._lock:
             self._captures.clear()
             self._hotspots.clear()
+            self._scope_hotspots.clear()
 
 
 _STORE: Optional[SessionStore] = None

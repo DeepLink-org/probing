@@ -42,6 +42,22 @@ TorchProbe 自身，不能被误读为 Kineto 的成本。
 两张 SQL 表使用同一个 capture ID，推理窗口的 `steps_profiled` 为 0。可以用
 `torch.profiler.record_function` 标注窗口内的阶段。需要查看张量形状时再开启 `record_shapes=True`。
 
+要按 block 归因，可调用 `start_inference(scope_prefix="block/")`，再用
+`torch.profiler.record_function("block/<模块路径>")` 包围每次目标调用。应用自行选择前缀和标签，
+也可以在标签中写入请求、阶段或解码轮次。`stop_inference()` 返回采集 ID 后即可逐次查询。
+
+```sql
+SELECT scope_id, scope_name, bucket_kind, bucket_name, calls, total_us
+FROM python.profile_scope_hotspot
+WHERE capture_id = '<capture id>'
+ORDER BY scope_id, total_us DESC;
+```
+
+同名标签的多次调用各有独立的 `scope_id`。CPU 算子归到同一线程上最内层的匹配区间，CUDA kernel
+按 launch 关联到区间，也能覆盖异步执行。`total_us` 为事件的含子调用耗时之和，可能超过区间墙钟。
+单次采集的行数上限沿用 `PROBING_TORCH_PROFILER_MAX_EVENTS`，可关联 `python.profile_capture`
+查询 `truncated` 和 `error`。只有显式传入前缀时才执行归因，可以只查 SQL 而不保留原始时间线文件。
+
 窗口关闭后才做聚合和格式转换，避免把 `key_averages()`、原始事件遍历和 JSON 生成放进训练热路径。
 结束处理优先产生 op/kernel 聚合；聚合不可用时保留有界原始事件，并显式记录 `truncated`，不把
 不完整结果伪装成完整结果。

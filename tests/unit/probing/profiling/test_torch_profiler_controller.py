@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from unittest.mock import MagicMock
@@ -189,6 +190,7 @@ def test_inference_starts_without_optimizer_and_exports(monkeypatch, tmp_path):
     assert capture.steps_profiled == 0
     assert capture.status == "completed"
     assert any(row.bucket_name == "aten::mm" for row in get_session_store().hotspots())
+    assert not get_session_store().scope_hotspots()
     assert '"traceEvents"' in timeline.read_text(encoding="utf-8")
     assert not ctrl.is_running
     with pytest.raises(RuntimeError, match="no inference capture"):
@@ -208,3 +210,34 @@ def test_failed_inference_allows_another_capture(monkeypatch):
 
     ctrl.start_inference()
     assert ctrl.stop_inference() != capture_id
+
+
+def test_scope_capture_reuses_export_and_does_not_affect_next_window(monkeypatch, tmp_path):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    ctrl = ProfilerController()
+    path = tmp_path / "scopes.json"
+    inputs = torch.ones(2, 2)
+
+    ctrl.start_inference(scope_prefix="layers/")
+    try:
+        with torch.profiler.record_function("layers/example"):
+            torch.mm(inputs, inputs)
+    finally:
+        capture_id = ctrl.stop_inference(timeline_path=str(path))
+
+    assert json.loads(path.read_text(encoding="utf-8"))["traceEvents"]
+    store = get_session_store()
+    assert any(
+        row.capture_id == capture_id and row.bucket_name == "aten::mm"
+        for row in store.scope_hotspots()
+    )
+    n_scoped_rows = len(store.scope_hotspots())
+
+    ctrl.start_inference()
+    try:
+        with torch.profiler.record_function("layers/example"):
+            torch.mm(inputs, inputs)
+    finally:
+        ctrl.stop_inference()
+    assert len(store.scope_hotspots()) == n_scoped_rows
