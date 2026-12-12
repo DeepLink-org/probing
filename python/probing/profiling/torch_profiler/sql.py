@@ -1,7 +1,8 @@
-"""SQL row providers for python.profile_capture and python.profile_hotspot."""
+"""SQL row providers for inference and training profiler captures."""
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 import probing
@@ -35,6 +36,17 @@ _COLUMN_DOCS: dict[str, dict[str, str]] = {
         "event_count": "Raw profiler event count before aggregation",
         "error": "Failure message when status=failed",
     },
+    "profile_scope_hotspot": {
+        "capture_id": "FK to profile_capture",
+        "scope_id": "Invocation ID within this capture, in trace start order",
+        "scope_name": "Matching record_function label",
+        "scope_start_us": "Scope start in the Kineto trace clock",
+        "scope_duration_us": "CPU annotation duration in microseconds",
+        "bucket_kind": "cpu_op or kernel",
+        "bucket_name": "Operator or kernel name",
+        "calls": "Invocation count in this scope",
+        "total_us": "Sum of inclusive event durations (microseconds)",
+    },
     "profile_hotspot": {
         "capture_id": "FK to profile_capture",
         "local_step": "Training step (query without capture_id)",
@@ -62,6 +74,11 @@ def _register_docs_once() -> None:
     )
     probing.register_table_docs(
         "python.profile_hotspot", _HOTSPOT_DOC, _COLUMN_DOCS["profile_hotspot"]
+    )
+    probing.register_table_docs(
+        "python.profile_scope_hotspot",
+        "Operator and CUDA kernel totals per opted-in inference scope invocation.",
+        _COLUMN_DOCS["profile_scope_hotspot"],
     )
     _DOCS_REGISTERED = True
 
@@ -112,3 +129,9 @@ def profile_hotspot_rows() -> list[dict[str, Any]]:
     """Rows for ``SELECT * FROM python.profile_hotspot``."""
     _register_docs_once()
     return [_hotspot_to_dict(h) for h in get_session_store().hotspots()]
+
+
+def profile_scope_hotspot_rows() -> list[dict[str, Any]]:
+    """Rows for ``SELECT * FROM python.profile_scope_hotspot``."""
+    _register_docs_once()
+    return [asdict(row) for row in get_session_store().scope_hotspots()]

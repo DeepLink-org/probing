@@ -225,6 +225,7 @@ impl CustomNamespace for PythonNamespace {
             "backtrace".to_string(),
             "profile_capture".to_string(),
             "profile_hotspot".to_string(),
+            "profile_scope_hotspot".to_string(),
         ]
     }
 
@@ -256,6 +257,14 @@ impl CustomNamespace for PythonNamespace {
                 Ok(batches) => batches,
                 Err(e) => {
                     error!("python.profile_hotspot: {e:?}");
+                    error_batch(&e.to_string())
+                }
+            }
+        } else if expr == "profile_scope_hotspot" {
+            match super::profile_sql::profile_scope_hotspot_batches() {
+                Ok(batches) => batches,
+                Err(e) => {
+                    error!("python.profile_scope_hotspot: {e:?}");
                     error_batch(&e.to_string())
                 }
             }

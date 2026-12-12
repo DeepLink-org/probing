@@ -42,6 +42,31 @@ Concurrent sessions would make event ownership, stop, and cleanup ambiguous. The
 at optimizer-step boundaries so windows across ranks can be aligned by training coordinates rather
 than by the instant at which a control request arrived.
 
+Inference can open an explicit capture without an optimizer. From the thread running the model,
+call `get_controller().start_inference()` from `probing.profiling.torch_profiler`, run the request,
+and call `stop_inference()` on that same thread. Pass `timeline_path` to write a Kineto Chrome trace,
+or `error` to mark an interrupted request as failed. Both SQL tables use the same capture ID, and
+inference captures report `steps_profiled = 0`. Use `torch.profiler.record_function` to mark stages
+inside the window. Enable `record_shapes=True` only when tensor shapes are needed.
+
+For per-block attribution, pass `start_inference(scope_prefix="block/")` and wrap each selected
+call in `torch.profiler.record_function("block/<module path>")`. The application chooses the prefix
+and labels, and can include request, phase, or decode round. After `stop_inference()` returns a capture
+ID, query the per-invocation totals.
+
+```sql
+SELECT scope_id, scope_name, bucket_kind, bucket_name, calls, total_us
+FROM python.profile_scope_hotspot
+WHERE capture_id = '<capture id>'
+ORDER BY scope_id, total_us DESC;
+```
+
+Repeated labels receive separate scope IDs. CPU ops go to the innermost matching annotation on
+the same host thread. CUDA kernels follow their launch correlation, including asynchronous
+execution. `total_us` sums inclusive event durations and can exceed the scope's wall time.
+The per-capture row cap uses `PROBING_TORCH_PROFILER_MAX_EVENTS`. Join `python.profile_capture`
+to check `truncated` or `error`. Scope attribution is opt-in and works without retaining a trace file.
+
 Aggregation and format conversion happen only after the window closes. This keeps
 `key_averages()`, raw-event traversal, and JSON generation off the training hot path. Finalization
 prefers op/kernel aggregates; when aggregation is unavailable it preserves a bounded raw-event
