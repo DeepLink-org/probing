@@ -233,7 +233,11 @@ def scrape_lmdeploy_engine(registration: Any) -> dict[str, Any]:
                     timestamp_ns=timestamp_ns,
                     engine_id=registration.engine_id,
                     engine_type="lmdeploy",
-                    metric_name=f"normalized.{metric_name}",
+                    # ``normalized`` already comes from ``_prefixed`` — its keys
+                    # are ``normalized.<name>``; prefixing again would write
+                    # ``normalized.normalized.<name>`` rows the Inference page
+                    # never matches.
+                    metric_name=metric_name,
                     metric_value=metric_value,
                     labels=f"dp={dp_label}",
                 ).save()
