@@ -4,6 +4,56 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from probing.ext.engines import lmdeploy as lmdeploy_mod
+from probing.ext.engines import scraper as scraper_mod
+
+
+class _FakeMetric:
+    rows: list[dict] = []
+
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def save(self) -> None:
+        self.__class__.rows.append(self.kwargs)
+
+
+class _FakeTailer:
+    def poll(self, _rank: int):
+        return [
+            {
+                "ts": "2026-11-17 06:16:38",
+                "dp": 0,
+                "in_thr": 7.4,
+                "out_thr": 7.5,
+                "succeeded": 0,
+                "failed": 0,
+                "routed": 1,
+                "server_waiting": 0,
+                "running": 1,
+                "engine_waiting": 0,
+                "kv_pct": 12.5,
+            }
+        ]
+
+
+def test_lmdeploy_metric_names_are_not_double_prefixed(monkeypatch):
+    _FakeMetric.rows = []
+    monkeypatch.setattr(lmdeploy_mod, "_tailer_for", lambda _path: _FakeTailer())
+    monkeypatch.setattr(scraper_mod, "InferenceEngineMetric", _FakeMetric)
+
+    registration = SimpleNamespace(
+        engine_id="lmdeploy-dp0",
+        router_addr="log:///tmp/fake.log",
+        labels={"dp": "0"},
+    )
+    lmdeploy_mod.scrape_lmdeploy_engine(registration)
+
+    names = [row["metric_name"] for row in _FakeMetric.rows]
+    assert "normalized.queue_depth" in names
+    assert "normalized.kv_cache_usage_ratio" in names
+    assert not any(name.startswith("normalized.normalized.") for name in names)
+
 
 def test_worker_runtime_env_strips_driver_port(monkeypatch):
     monkeypatch.setenv("PROBING", "1")
