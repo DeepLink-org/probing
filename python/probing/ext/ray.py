@@ -569,9 +569,9 @@ def _ray_store_table_handle():
     return _ray_store_table
 
 
-def _store_row(timestamp_ns: int, host: str, node_id: str, stats: Any) -> list:
+def _store_row(timestamp_us: int, host: str, node_id: str, stats: Any) -> list:
     return [
-        timestamp_ns,
+        timestamp_us,
         host,
         node_id,
         int(getattr(stats, "object_store_bytes_used", 0)),
@@ -592,13 +592,15 @@ def _ray_store_loop(interval_s: float) -> None:
 
     while True:
         try:
-            timestamp_ns = time.time_ns()
+            # ``ts`` follows the repo-wide microsecond convention (see
+            # tables.yaml); time.time_ns() would be 1000x off.
+            timestamp_us = time.time_ns() // 1000
             table = _ray_store_table_handle()
             try:
                 reply = get_memory_info_reply(state)
                 table.append(
                     _store_row(
-                        timestamp_ns, "aggregate", "aggregate", reply.store_stats
+                        timestamp_us, "aggregate", "aggregate", reply.store_stats
                     )
                 )
             except Exception:
@@ -618,7 +620,7 @@ def _ray_store_loop(interval_s: float) -> None:
                         reply = node_stats(address, port)
                         table.append(
                             _store_row(
-                                timestamp_ns,
+                                timestamp_us,
                                 str(node.get("NodeManagerHostname") or address),
                                 str(node.get("NodeID") or address),
                                 reply.store_stats,
