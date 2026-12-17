@@ -18,7 +18,7 @@
 >
 > 揭开 AI 应用性能的真相。
 
-Probing 是一个面向分布式 AI 的 **Agent Native 性能分析与诊断工具**。它不产出给人盯着看的火焰图，而是把正在运行的训练任务变成 **可查询、可动手的证据**——agent（或你）可以 `SELECT`、join、并据此操作的关系型遥测。
+Probing 是一个面向分布式 AI 的 **Agent Native 性能分析与诊断工具**。它不产出给人盯着看的火焰图，而是把正在运行的训练任务变成 **可查询、可动手的证据**——agent（或你）可以 `SELECT`、join、并据此操作的关系型遥测。它也可以用作 **agentic RL** 训练的性能分析工具（在 Web UI 的 RL 面板中查看 rollout / train 时间线）。
 
 它**从系统层做起**：免插桩探针注入、SQL 化遥测、NCCL 等待分解、跨节点联邦——数据天生是给 agent 消费的结构，而不只是给人阅读的图表。
 
@@ -125,8 +125,11 @@ probing -t <pid> skill run nccl_culprit_victim --global
 ## 核心功能
 
 - **动态探针注入** - 运行时检测，无需目标应用修改
+- **分布式性能聚合** - 跨节点数据采集与统一关联分析
 - **SQL分析接口** - Apache DataFusion驱动的查询引擎，支持标准SQL语法
 - **交互式Python REPL** - 运行中进程的实时调试和变量检查
+- **低开销设计** - 无锁 mmap 热路径与后台采样，尽量降低对训练任务的影响
+- **时序存储** - 列式存储，支持可配置的压缩与保留策略
 - **实时内省** - 实时性能指标和运行时堆栈跟踪分析
 - **高级CLI** - 全面的命令行接口，支持进程监控和管理
 
@@ -156,24 +159,38 @@ probing -t <pid> config
 
 ### SQL分析接口
 ```bash
-# 内存使用分析
-probing -t <pid> query "SELECT * FROM memory_usage WHERE timestamp > now() - interval '5 min'"
-
-# 性能热点分析
+# 跨训练步的 GPU 显存趋势
 probing -t <pid> query "
-  SELECT operation_name, avg(duration_ms), count(*)
-  FROM profiling_data
-  WHERE timestamp > now() - interval '5 minutes'
-  GROUP BY operation_name
-  ORDER BY avg(duration_ms) DESC
+  SELECT local_step, AVG(allocated) as avg_mb
+  FROM python.torch_trace
+  GROUP BY local_step ORDER BY local_step
 "
 
-# 训练进度跟踪
+# 最慢的集合通信
 probing -t <pid> query "
-  SELECT epoch, avg(loss), min(loss), count(*) as steps
-  FROM training_logs
-  GROUP BY epoch
-  ORDER BY epoch
+  SELECT op, AVG(duration_ms) as avg_ms, COUNT(*) as calls
+  FROM python.comm_collective
+  GROUP BY op
+  ORDER BY avg_ms DESC
+  LIMIT 5
+"
+
+# 各设备 GPU 利用率（GPU 采样默认关闭，需先开启 —— 见"配置选项"）
+probing -t <pid> query "
+  SELECT ts, mem_used_pct, gpu_util_pct
+  FROM gpu.utilization ORDER BY ts DESC LIMIT 20
+"
+
+# 每进程主机内存分解：RSS / USS / PSS（每秒采样）
+probing -t <pid> query "
+  SELECT ts, pid, comm, rss_bytes, uss_bytes, pss_bytes
+  FROM host.memory ORDER BY ts DESC LIMIT 20
+"
+
+# Torch CUDA allocator：allocated / reserved（每 2 秒采样）
+probing -t <pid> query "
+  SELECT ts, device_id, allocated_bytes, reserved_bytes
+  FROM python.cuda_memory ORDER BY ts DESC LIMIT 20
 "
 ```
 
@@ -204,15 +221,20 @@ REPL提供：
 ### 配置选项
 ```bash
 # 环境变量配置
-export PROBING_SAMPLE_RATE=0.1      # 设置采样率
-export PROBING_RETENTION_DAYS=7     # 数据保留期
+export PROBING_TORCH_PROFILING=0.05   # TorchProbe 步骤采样（见文档）
+export PROBING_RETENTION_DAYS=7       # 数据保留期（启用时）
+export PROBING_GPU_SAMPLE_MS=60000    # GPU 采样间隔；默认关闭，设为正数即开启
+# 完整列表：docs/src/reference/env-vars.zh.md
 
 # 查看当前配置
 probing -t <pid> config
 
 # 动态配置更新
-probing -t <pid> config probing.sample_rate=0.05
+probing -t <pid> config probing.torch.profiling=0.05
+probing -t <pid> config probing.gpu.sample_interval=60000
 probing -t <pid> config probing.max_memory=1GB
+probing -t <pid> config "probing.rdma.hca.name='mlx5_cx6_0'"
+probing -t <pid> config "probing.rdma.sample.rate='5'"
 ```
 
 ## 开发
